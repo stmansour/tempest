@@ -11,7 +11,7 @@ CANDIDATES_DIR := candidates
 SSH_KEY        := ~/.ssh/id_sman
 SSH_PORT       := 1291
 SSH_HOST       := sman@stevemansour.com
-REMOTE         := ~/public_html/games/tempest
+REMOTE         := ~/public_html/arcade/tempest
 
 # Absolute path for dist (for passing to submakes)
 DIST_ABS       := $(shell pwd)/$(DIST)
@@ -74,7 +74,7 @@ validate:
 	fi
 	@echo "*** $(APP): completed validate ***"
 
-package: 
+package: build
 	@echo "Packaging Tempest distribution into $(DIST)/..."
 	mkdir -p $(DIST)
 	mkdir -p $(DIST)/js
@@ -108,17 +108,22 @@ serve: package
 	python3 -m http.server 8088 --directory $(DIST)
 
 # Optional local macOS web server release
-release: package
-	rm -rf /Library/WebServer/Documents/games/tempest
-	mkdir -p /Library/WebServer/Documents/games
-	cp -R $(DIST) /Library/WebServer/Documents/games/tempest
-	@echo "*** $(APP): completed release — /Library/WebServer/Documents/games/tempest ***"
+release: localrelease
+
+LOCAL_ARCADE_DIR := /Library/WebServer/Documents/arcade/tempest
+
+localrelease: package
+	rm -rf $(LOCAL_ARCADE_DIR)
+	mkdir -p /Library/WebServer/Documents/arcade
+	cp -R $(DIST) $(LOCAL_ARCADE_DIR)
+	@echo "*** $(APP): completed localrelease — $(LOCAL_ARCADE_DIR) ***"
 
 # Deploy to stevemansour.com (atomic swap via .new directory, matching rubiks/Makefile)
 relsman: package
+	ssh -i $(SSH_KEY) -p $(SSH_PORT) $(SSH_HOST) 'mkdir -p ~/public_html/arcade'
 	rsync -az --delete -e "ssh -i $(SSH_KEY) -p $(SSH_PORT)" $(DIST)/ $(SSH_HOST):$(REMOTE).new/
-	ssh -i $(SSH_KEY) -p $(SSH_PORT) $(SSH_HOST) 'rm -rf $(REMOTE).bak && mv $(REMOTE) $(REMOTE).bak 2>/dev/null; mv $(REMOTE).new $(REMOTE) && rm -rf $(REMOTE).bak'
-	@echo "*** $(APP): completed relsman — live at https://stevemansour.com/games/tempest/ ***"
+	ssh -i $(SSH_KEY) -p $(SSH_PORT) $(SSH_HOST) 'set -e; rm -rf $(REMOTE).bak; if [ -d $(REMOTE) ]; then mv $(REMOTE) $(REMOTE).bak; fi; if mv $(REMOTE).new $(REMOTE); then rm -rf $(REMOTE).bak; else if [ -d $(REMOTE).bak ]; then mv $(REMOTE).bak $(REMOTE); fi; exit 1; fi'
+	@echo "*** $(APP): completed relsman — live at https://stevemansour.com/arcade/tempest/ ***"
 
 help:
 	@echo ""
